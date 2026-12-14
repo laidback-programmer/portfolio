@@ -1,16 +1,57 @@
-import type { Metadata } from "next";
-import { Space_Grotesk, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+import { IBM_Plex_Sans, JetBrains_Mono, Montserrat } from "next/font/google";
 import "./globals.css";
-import MorphicNavbar from "@/components/kokonutui/morphic-navbar";
+import { initializeTheme } from "@/lib/theme";
+import ThemeInit from "@/components/Background/theme-init";
 import ScrollReset from "@/components/Background/scrollreset";
+import SmoothScroll from "@/components/Background/smooth-scroll";
+import SiteBackground from "@/components/Background/siteBackground";
+import { ContactPanelProvider } from "@/components/Contact/contact-panel";
+import { Navbar } from "@/components/navbar/navbar";
+import { TransitionPanelProvider } from "@/components/Transition/transition-panel";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["500", "600"],
-  variable: "--font-space-grotesk",
+const nasalization = localFont({
+  src: "./fonts/Nasalization_Rg.otf",
+  variable: "--f-nasalization",
   display: "swap",
+});
+
+const uncutSans = localFont({
+  src: "./fonts/Uncut-Sans-Regular.otf",
+  variable: "--font-uncut-sans",
+  display: "swap",
+});
+
+const uncutSansSemi = localFont({
+  src: "./fonts/Uncut-Sans-Semibold.otf",
+  variable: "--font-uncut-semi",
+  display: "swap",
+});
+
+const nevera = localFont({
+  src: "./fonts/Nevera-Regular.otf",
+  variable: "--f-nevera",
+  display: "swap",
+  preload: false, // only used further down the page
+});
+
+const juturuLight = localFont({
+  src: "./fonts/Juturu-Light.otf",
+  variable: "--f-juturu-light",
+  weight: "300",
+  display: "swap",
+  preload: false,
+});
+
+const juturuRegular = localFont({
+  src: "./fonts/Juturu-Regular.otf",
+  variable: "--f-juturu-regular",
+  weight: "400",
+  display: "swap",
+  preload: false,
 });
 
 const plexSans = IBM_Plex_Sans({
@@ -27,10 +68,24 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-montserrat-family",
+  display: "swap",
+  preload: false,
+});
+
 export const metadata: Metadata = {
   title: "Aryaraj",
   description:
     "Portfolio of Arya, an AI/ML engineer specializing in computer vision and uncertainty-aware deep learning.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -39,15 +94,25 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${plexSans.variable} ${jetbrainsMono.variable} scroll-smooth`}
+      suppressHydrationWarning
+      data-scroll-behavior="smooth"
+      className={`${nasalization.variable} ${nevera.variable} ${uncutSansSemi.variable} ${plexSans.variable} ${jetbrainsMono.variable} ${uncutSans.variable} ${juturuLight.variable} ${juturuRegular.variable} ${montserrat.variable} scroll-smooth`}
     >
-      <SpeedInsights />
-      <Analytics />
-      <body className="bg-background font-sans text-foreground antialiased">
-
+      <head>
+        <ThemeInit html={`(${initializeTheme.toString()})();`} />
+      </head>
+      <body className="bg-background pt-[var(--site-navbar-height)] font-sans text-foreground antialiased">
+        <SiteBackground />
         <ScrollReset />
-        <MorphicNavbar />
-        {children}
+        <SmoothScroll />
+        <TransitionPanelProvider>
+          <ContactPanelProvider>
+            <Navbar />
+            {children}
+          </ContactPanelProvider>
+        </TransitionPanelProvider>
+        <SpeedInsights />
+        <Analytics />
       </body>
     </html>
   );

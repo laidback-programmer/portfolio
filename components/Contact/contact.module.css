@@ -1,0 +1,16 @@
+.contact {
+  --contact-accent: var(--accent);
+  --contact-accent-ink: var(--accent-foreground);
+  --contact-rule: color-mix(in srgb, var(--foreground) 28%, var(--background));
+  --contact-muted: color-mix(in srgb, var(--foreground) 76%, var(--background));
+}
+
+:global(html[data-theme="light"]) .contact {
+  --contact-accent: #93441e;
+  --contact-accent-ink: #fff;
+}
+
+.formSheet {
+  background-color: color-mix(in srgb, var(--card) 90%, transparent);
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--contact-accent) 7%, transparent), transparent 60%);
+}
