@@ -1,52 +1,52 @@
-"use client";
+import { Suspense } from "react";
+import About from "@/components/About/about";
+import ContactStrip from "@/components/Contact/contact_strip";
+import { FooterMarquee } from "@/components/Contact/footer_marquee";
+import BentoGrid from "@/components/BentoGrid/bento-grid";
+import Projects4 from "@/components/Projects/Projects4";
+import Footer from "@/components/Contact/footer";
+import { SectionDivider } from "@/components/ui/section-divider";
+import Hero4 from "@/components/Hero/hero4";
+import Doodle from "@/components/doodle/doodle";
+import DoodleSection from "@/components/doodle/doodle-section";
 
-import { useState } from "react";
-import { About } from "@/components/about";
-import { GreetingLoader } from "@/components/greeting-loader";
-import { Hero } from "@/components/hero";
-import { Activities } from "@/components/activities";
-import { Skills } from "@/components/skills";
-import { ContactForm } from "@/components/contact_form";
-import Projects from "@/components/projects";
-import GlassSection from "@/components/ui/glass-effect";
+export const revalidate = 60;
 
 export default function Home() {
-  const [loading, setLoading] = useState(true);
-
   return (
-    <>
-      {loading && <GreetingLoader onComplete={() => setLoading(false)} />}
+    <main className="relative w-full overflow-x-clip font-nevera text-foreground">
+      {/* Hero and About render their own dividers at the bottom. */}
+      <section id="hero">
+        <Hero4 />
+      </section>
 
-      <main className="relative z-10 flex flex-col gap-5 px-4 pb-6 sm:px-6 sm:pb-8 lg:px-8 lg:pb-10">
-        <section id="hero">
-          <Hero />
-        </section>
+      <About />
 
-        {/* About */}
-        <GlassSection id="about">
-          <About />
-        </GlassSection>
+      <section id="projects" aria-labelledby="selected-works">
+        <Projects4 />
+      </section>
 
-        {/* Projects */}
-        <section id="projects">
-          <Projects />
-        </section>
+      <SectionDivider />
 
-        {/* Skills */}
-        <GlassSection id="skills">
-          <Skills />
-        </GlassSection>
+      <BentoGrid />
 
-        {/* Activities */}
-        <GlassSection id="activities">
-          <Activities />
-        </GlassSection>
+        <SectionDivider />
 
-        {/* Contact */}
-        <GlassSection id="contact" className="py-6 sm:py-8 lg:py-10">
-          <ContactForm />
-        </GlassSection>
-      </main>
-    </>
+        <Suspense fallback={<Doodle loading />}>
+          <DoodleSection />
+        </Suspense>
+
+        <SectionDivider />
+
+      <ContactStrip />
+
+      <SectionDivider />
+
+      <FooterMarquee />
+
+      <SectionDivider />
+
+      <Footer />
+    </main>
   );
 }
