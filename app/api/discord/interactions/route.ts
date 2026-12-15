@@ -1,8 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { del } from "@vercel/blob";
 import { verifyKey } from "discord-interactions";
-import { sql } from "@/lib/db";
+import { reviewDoodle, removeDoodleImage } from "@/lib/db";
 import { buildEmbed } from "@/lib/discord";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -48,14 +47,8 @@ export async function POST(req: Request) {
 
     const status = action === "approve" ? "published" : "rejected";
     try {
-      const rows = await sql`
-        update guestbook_entries
-        set status = ${status}, reviewed_at = now()
-        where id = ${id} and status = 'pending'
-        returning name, message, image_url`;
-
-      if (!rows.length) return ephemeral("Already reviewed.");
-      const entry = rows[0] as { name: string; message: string | null; image_url: string };
+      const entry = await reviewDoodle(id, status);
+      if (!entry) return ephemeral("Already reviewed.");
 
       if (status === "published") {
         revalidatePath("/make-doodle");
@@ -63,9 +56,9 @@ export async function POST(req: Request) {
       }
       else after(async () => {
         try {
-          await del(entry.image_url);
+          await removeDoodleImage(entry.image_url);
         } catch {
-          console.error("Doodle rejected, but Blob cleanup failed; manual cleanup is required.");
+          console.error("Doodle rejected, but Supabase image cleanup failed; manual cleanup is required.");
         }
       });
 
