@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { del, put } from "@vercel/blob";
-import { sql } from "@/lib/db";
+import { insertDoodle, uploadDoodleImage, removeDoodleImage } from "@/lib/db";
 import { sendReviewMessage } from "@/lib/discord";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -29,19 +28,8 @@ export async function POST(req: Request) {
   try {
     const buf = Buffer.from(await file.arrayBuffer());
     if (!buf.subarray(0, 8).equals(PNG_MAGIC)) return fail("Drawing must be a PNG.");
-    const blob = await put("doodles/doodle.png", buf, {
-      access: "public",
-      contentType: "image/png",
-      addRandomSuffix: true,
-    });
-    uploadedUrl = blob.url;
-
-    const rows = await sql`
-      insert into guestbook_entries (name, message, image_url, status)
-      values (${name}, ${message || null}, ${blob.url}, 'pending')
-      returning id, name, message, image_url`;
-    const entry = rows[0] as { id: string; name: string; message: string | null; image_url: string };
-    if (!entry?.id) throw new Error("Doodle insert returned no entry.");
+    uploadedUrl = await uploadDoodleImage(buf);
+    const entry = await insertDoodle(name, message || null, uploadedUrl);
     entryStored = true;
 
     // Visitor still succeeds if Discord is down; the row stays "pending".
@@ -50,7 +38,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ id: entry.id });
   } catch {
     if (uploadedUrl && !entryStored) {
-      await del(uploadedUrl).catch(() => console.error("Could not clean up a doodle upload after a failed insert."));
+      await removeDoodleImage(uploadedUrl).catch(() => console.error("Could not clean up a doodle upload after a failed insert."));
     }
     console.error("Failed to create doodle.");
     return fail("Something went wrong. Please try again.", 500);
