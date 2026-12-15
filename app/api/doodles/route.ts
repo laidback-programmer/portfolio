@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { insertDoodle, uploadDoodleImage, removeDoodleImage } from "@/lib/db";
-import { sendReviewMessage } from "@/lib/discord";
+import { DiscordNotificationError, sendReviewMessage } from "@/lib/discord";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -33,7 +33,12 @@ export async function POST(req: Request) {
     entryStored = true;
 
     // Visitor still succeeds if Discord is down; the row stays "pending".
-    await sendReviewMessage(entry).catch(() => console.error("Discord notify failed; doodle remains pending."));
+    await sendReviewMessage(entry).catch((error: unknown) => {
+      const diagnostics = error instanceof DiscordNotificationError
+        ? { reason: error.reason, httpStatus: error.httpStatus, discordCode: error.discordCode }
+        : { reason: "unknown" };
+      console.error("Discord notify failed; doodle remains pending.", diagnostics);
+    });
 
     return NextResponse.json({ id: entry.id });
   } catch {
