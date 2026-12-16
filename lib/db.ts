@@ -1,11 +1,18 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import type { DoodleVote, DoodleVoteCounts } from "@/lib/doodle-votes";
 
 export interface DoodleEntry {
   id: string;
   name: string;
   message: string | null;
   image_url: string;
+}
+
+export interface RankedDoodleEntry extends DoodleEntry {
+  likes: number;
+  dislikes: number;
+  created_at: string;
 }
 
 function configuration() {
@@ -53,10 +60,34 @@ export async function reviewDoodle(id: string, status: "published" | "rejected")
   return rows[0];
 }
 
-export async function listPublishedDoodles(limit: number): Promise<DoodleEntry[]> {
+export async function listPublishedDoodles(limit: number): Promise<RankedDoodleEntry[]> {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid doodle limit.");
-  const response = await request("/rest/v1/guestbook_entries?select=" + columns + "&status=eq.published&order=created_at.desc&limit=" + limit);
+  const response = await request("/rest/v1/guestbook_entries?select=" + columns + ",likes,dislikes,created_at&status=eq.published&order=likes.desc,created_at.asc,id.asc&limit=" + limit);
   return response.json();
+}
+
+export async function getDoodleVotes(ids: string[], voterHash: string): Promise<{
+  totals: DoodleVoteCounts[];
+  votes: Record<string, DoodleVote>;
+}> {
+  if (!ids.length) return { totals: [], votes: {} };
+  const filter = encodeURIComponent("(" + ids.join(",") + ")");
+  const [totalsResponse, votesResponse] = await Promise.all([
+    request("/rest/v1/guestbook_entries?select=id,likes,dislikes&status=eq.published&id=in." + filter),
+    request("/rest/v1/guestbook_votes?select=doodle_id,kind&voter_hash=eq." + encodeURIComponent(voterHash) + "&doodle_id=in." + filter),
+  ]);
+  const totals: DoodleVoteCounts[] = await totalsResponse.json();
+  const choices: { doodle_id: string; kind: DoodleVote }[] = await votesResponse.json();
+  return { totals, votes: Object.fromEntries(choices.map(row => [row.doodle_id, row.kind])) };
+}
+
+export async function castDoodleVote(id: string, voterHash: string, kind: DoodleVote): Promise<(DoodleVoteCounts & { vote: DoodleVote }) | undefined> {
+  const response = await request("/rest/v1/rpc/cast_doodle_vote", {
+    method: "POST", headers: jsonHeaders,
+    body: JSON.stringify({ p_doodle_id: id, p_voter_hash: voterHash, p_kind: kind }),
+  });
+  const rows: (DoodleVoteCounts & { vote: DoodleVote })[] = await response.json();
+  return rows[0];
 }
 
 export async function uploadDoodleImage(bytes: Uint8Array): Promise<string> {

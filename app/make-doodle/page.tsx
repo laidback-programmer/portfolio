@@ -10,6 +10,9 @@ export default async function Page() {
     name: row.name,
     message: row.message ?? "",
     artwork: { kind: "image" as const, src: row.image_url },
+    likes: row.likes,
+    dislikes: row.dislikes,
+    createdAt: row.created_at,
   }));
 
   return <MakeDoodle entries={entries} />;
