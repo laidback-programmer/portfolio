@@ -8,8 +8,9 @@ export default async function DoodleSection() {
     name: row.name,
     caption: row.message || undefined,
     artwork: { kind: "image" as const, src: row.image_url },
-    likes: 0,
-    dislikes: 0,
+    likes: row.likes,
+    dislikes: row.dislikes,
+    createdAt: row.created_at,
     status: "published" as const,
   }));
 

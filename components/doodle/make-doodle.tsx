@@ -9,6 +9,9 @@ import { TransitionLink } from "@/components/Transition/transition-link";
 import { ArrowLeft, ArrowRight, Check, Eraser, LoaderCircle, PenLine, Redo2, Sparkle, Trash2, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { serif } from "@/lib/serif";
+import type { DoodleRanking } from "@/lib/doodle-votes";
+import { useDoodleVotes } from "./use-doodle-votes";
+import { DoodleMedal, DoodleVoting, DoodleVotingNotice } from "./doodle-voting";
 
 const PAPER = "#f4f1ea";
 const INK = "#171717";
@@ -24,7 +27,7 @@ const FIELD_CLASS = "block min-h-11 w-full min-w-0 rounded-none border border-bo
 const RANGE_CLASS = "h-11 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent outline-none focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 [&::-moz-range-thumb]:size-11 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-border [&::-moz-range-thumb]:bg-background [&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-border [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:bg-border [&::-webkit-slider-thumb]:-mt-5 [&::-webkit-slider-thumb]:size-11 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-border [&::-webkit-slider-thumb]:bg-background";
 
 type SketchVariant = "cat" | "planet" | "flower" | "smile" | "mountains" | "star" | "ghost" | "crown";
-interface WallEntry {
+interface WallEntry extends Partial<Omit<DoodleRanking, "id">> {
   id: string;
   name: string;
   message: string;
@@ -56,20 +59,24 @@ function WallSketch({ variant, label }: { variant: SketchVariant; label: string 
   return <svg role="img" aria-label={label} viewBox="0 0 240 240" width={240} height={240} fill="none" stroke={INK} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" className="h-full w-full p-[clamp(0.5rem,1.1vw,1rem)]">{SKETCHES[variant]}</svg>;
 }
 
-const DoodleCard = memo(function DoodleCard({ entry }: { entry: WallEntry }) {
+type RankedWallEntry = WallEntry & DoodleRanking;
+
+const DoodleCard = memo(function DoodleCard({ entry, rank, voting }: { entry: RankedWallEntry; rank: number; voting: ReturnType<typeof useDoodleVotes<RankedWallEntry>> }) {
   return (
     <li className="group min-w-0 overflow-hidden border border-border [contain-intrinsic-size:auto_18rem] [content-visibility:auto] hover:border-foreground/50 motion-safe:transition-colors motion-safe:duration-200">
       <figure className="min-w-0">
-        <div className="aspect-square min-w-0 overflow-hidden" style={{ backgroundColor: PAPER }}>
+        <div className="relative aspect-square min-w-0 overflow-hidden" style={{ backgroundColor: PAPER }}>
           <div className="h-full w-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-[1.025]">
             {entry.artwork.kind === "sketch" ? <WallSketch variant={entry.artwork.variant} label={entry.name + ": " + entry.message} /> : (
               <Image src={entry.artwork.src} alt={entry.message || "Doodle by " + entry.name} width={400} height={400} loading="lazy" decoding="async" sizes="(min-width: 1280px) 16vw, (min-width: 1024px) 20vw, (min-width: 768px) 28vw, 50vw" className="aspect-square h-full w-full object-contain" />
             )}
           </div>
+          {entry.artwork.kind === "image" && <DoodleMedal rank={rank} />}
         </div>
         <figcaption className="min-h-24 min-w-0 border-t border-border bg-muted/30 p-3 font-sans">
           <p className="min-w-0 break-words text-sm font-medium text-foreground">{entry.name}</p>
           <p className="mt-1 line-clamp-2 min-w-0 break-words text-sm leading-relaxed text-muted-foreground">{entry.message}</p>
+          {entry.artwork.kind === "image" && <DoodleVoting entry={entry} name={entry.name} vote={voting.votes[entry.id]} ready={voting.ready} pending={voting.pending[entry.id]} error={voting.errors[entry.id]} onVote={voting.vote} />}
         </figcaption>
       </figure>
     </li>
@@ -78,6 +85,7 @@ const DoodleCard = memo(function DoodleCard({ entry }: { entry: WallEntry }) {
 
 const GuestbookWall = memo(function GuestbookWall({ entries }: { entries: readonly WallEntry[] }) {
   const id = useId();
+  const voting = useDoodleVotes(entries.map(entry => ({ ...entry, likes: entry.likes ?? 0, dislikes: entry.dislikes ?? 0, createdAt: entry.createdAt ?? "" })));
   return (
     <section aria-labelledby={id} className="min-w-0">
       <header className="min-w-0">
@@ -86,9 +94,10 @@ const GuestbookWall = memo(function GuestbookWall({ entries }: { entries: readon
       </header>
       <div role="region" aria-label="Doodle wall, scroll to explore" tabIndex={0} data-native-scroll className="mt-[clamp(1.5rem,3vw,2.5rem)] max-h-[60svh] min-w-0 overflow-x-hidden overflow-y-scroll overscroll-y-contain scroll-auto pr-2 outline-none [scrollbar-color:var(--muted-foreground)_var(--muted)] [scrollbar-gutter:stable] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:max-h-[min(60svh,42rem)] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-muted-foreground/60 [&::-webkit-scrollbar-track]:bg-muted/30">
         <ul className="grid min-w-0 grid-cols-2 gap-[clamp(0.75rem,1.2vw,1.25rem)] lg:grid-cols-3 xl:grid-cols-4">
-          {entries.map(entry => <DoodleCard key={entry.id} entry={entry} />)}
+          {voting.entries.map((entry, index) => <DoodleCard key={entry.id} entry={entry} rank={index + 1} voting={voting} />)}
         </ul>
       </div>
+      {entries.some(entry => entry.artwork.kind === "image") && <DoodleVotingNotice error={voting.error} onRetry={voting.refresh} />}
       <footer className="mt-6 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 font-mono text-xs text-muted-foreground">
         <p className="flex min-w-0 items-center gap-2"><Sparkle aria-hidden="true" size={15} className="shrink-0" /><span className="min-w-0 break-words">A growing collection of doodles...</span></p>
       </footer>

@@ -1,7 +1,7 @@
 import "server-only";
-import { listPublishedDoodles, type DoodleEntry } from "@/lib/db";
+import { listPublishedDoodles, type RankedDoodleEntry } from "@/lib/db";
 
-export async function getPublishedDoodles(limit: number): Promise<DoodleEntry[]> {
+export async function getPublishedDoodles(limit: number): Promise<RankedDoodleEntry[]> {
   try {
     return await listPublishedDoodles(limit);
   } catch {

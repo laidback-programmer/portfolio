@@ -11,9 +11,11 @@ import { ArrowRight, ImagePlus, PenLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { serif } from "@/lib/serif";
 import { useTransitionPanel } from "@/components/Transition/transition-panel";
+import type { DoodleRanking } from "@/lib/doodle-votes";
+import { useDoodleVotes } from "./use-doodle-votes";
+import { DoodleMedal, DoodleVoting, DoodleVotingNotice } from "./doodle-voting";
 
-interface DoodleEntry {
-  id: string;
+interface DoodleEntry extends DoodleRanking {
   name: string;
   caption?: string;
   artwork: { kind: "image"; src: string };
@@ -33,12 +35,13 @@ const GALLERY_CLASS = "flex w-full min-w-0 snap-x snap-proximity gap-4 overflow-
 
 const IMAGE_SIZES = "(min-width: 1536px) calc(min(22vw, 24.2rem) - 1.276vw), (min-width: 1024px) 26.376vw, (min-width: 768px) calc(36vw - 1.08rem), (min-width: 640px) calc(44vw - 1.32rem), calc(82vw - 1.64rem)";
 
-function DoodleCard({ entry }: { entry: DoodleEntry }) {
+function DoodleCard({ entry, rank, voting }: { entry: DoodleEntry; rank: number; voting: ReturnType<typeof useDoodleVotes<DoodleEntry>> }) {
   return (
     <li className={CARD_CLASS}>
       <figure className="min-w-0">
         <div className={PAPER_CLASS}>
           <Image src={entry.artwork.src} alt={entry.caption || "Doodle by " + entry.name} fill sizes={IMAGE_SIZES} loading="lazy" decoding="async" className="object-contain" />
+          <DoodleMedal rank={rank} />
         </div>
         <figcaption className="min-w-0 pt-4">
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
@@ -47,6 +50,7 @@ function DoodleCard({ entry }: { entry: DoodleEntry }) {
           {entry.caption && <p className="mt-1 min-w-0 break-words text-sm leading-relaxed text-muted-foreground">{entry.caption}</p>}
         </figcaption>
       </figure>
+      <DoodleVoting entry={entry} name={entry.name} vote={voting.votes[entry.id]} ready={voting.ready} pending={voting.pending[entry.id]} error={voting.errors[entry.id]} onVote={voting.vote} />
     </li>
   );
 }
@@ -59,6 +63,7 @@ function LoadingCards() {
           <div className="aspect-square w-full border border-border bg-muted/50" />
           <div className="mt-4 h-[1.625em] w-1/3 bg-muted text-sm" />
           <div className="mt-1 h-[3.25em] w-4/5 bg-muted/60 text-sm" />
+          <div className="mt-3 h-11 w-1/2 bg-muted/60" />
         </li>
       ))}
     </ul>
@@ -71,6 +76,7 @@ export default function Doodle({ entries = [], loading = false }: DoodleProps = 
   const router = useRouter();
   const runTransition = useTransitionPanel();
   const origin = useRef<{ x: number; y: number } | undefined>(undefined);
+  const voting = useDoodleVotes(entries);
 
   function rememberOrigin(event: MouseEvent<HTMLAnchorElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -112,7 +118,7 @@ export default function Doodle({ entries = [], loading = false }: DoodleProps = 
       <div className="mt-6 sm:mt-8">
         {loading ? <LoadingCards /> : entries.length ? (
           <ul ref={galleryRef} tabIndex={0} aria-label="Doodle gallery" aria-describedby={id + "-scroll-help"} onKeyDown={onGalleryKeyDown} className={GALLERY_CLASS}>
-            {entries.map((entry) => <DoodleCard key={entry.id} entry={entry} />)}
+            {voting.entries.map((entry, index) => <DoodleCard key={entry.id} entry={entry} rank={index + 1} voting={voting} />)}
           </ul>
         ) : (
           <div className="flex min-h-64 flex-col items-start justify-center gap-4 border border-border p-5 sm:p-8">
@@ -123,6 +129,7 @@ export default function Doodle({ entries = [], loading = false }: DoodleProps = 
           </div>
         )}
       </div>
+      {!loading && entries.length > 0 && <DoodleVotingNotice error={voting.error} onRetry={voting.refresh} />}
       <div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 text-xs leading-relaxed text-muted-foreground">
         <p id={id + "-scroll-help"} className="inline-flex items-center gap-2 font-mono text-[0.625rem] sm:ml-auto"><span className="sm:hidden">Swipe to explore</span><span className="hidden sm:inline">Scroll sideways · Shift + wheel</span><ArrowRight aria-hidden="true" size={14} /></p>
       </div>
